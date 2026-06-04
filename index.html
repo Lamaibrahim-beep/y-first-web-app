@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Gesture Talk</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.js" crossorigin="anonymous"></script>
+
+<style>
+body {
+    background: black;
+    color: white;
+    text-align: center;
+    font-family: Arial, sans-serif;
+}
+
+h1 {
+    color: lime;
+}
+
+#word {
+    font-size: 60px; /* Made slightly larger for emojis */
+    margin: 20px;
+    font-weight: bold;
+}
+
+video, canvas {
+    width: 90%;
+    max-width: 700px;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Gesture Talk</h1>
+
+<div id="word">👋 SHOW A HAND</div>
+
+<video class="input_video" style="display:none;" autoplay playsinline></video>
+<canvas class="output_canvas" width="640" height="480"></canvas>
+
+<script>
+const videoElement = document.querySelector(".input_video");
+const canvasElement = document.querySelector(".output_canvas");
+const canvasCtx = canvasElement.getContext("2d");
+const word = document.getElementById("word");
+
+function onResults(results) {
+    canvasCtx.save();
+    canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+    if (results.image) {
+        canvasCtx.drawImage(
+            results.image,
+            0,
+            0,
+            canvasElement.width,
+            canvasElement.height
+        );
+    }
+
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        for (const landmarks of results.multiHandLandmarks) {
+            
+            // Draw skeleton lines
+            if (window.drawConnectors && window.HAND_CONNECTIONS) {
+                drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00FF00', lineWidth: 4});
+            }
+            if (window.drawLandmarks) {
+                drawLandmarks(canvasCtx, landmarks, {color: '#FF0000', lineWidth: 1});
+            }
+
+            // Count open fingers
+            let fingers = 0;
+            if (landmarks[8].y < landmarks[6].y) fingers++;   // Index
+            if (landmarks[12].y < landmarks[10].y) fingers++; // Middle
+            if (landmarks[16].y < landmarks[14].y) fingers++; // Ring
+            if (landmarks[20].y < landmarks[18].y) fingers++; // Pinky
+
+            // UPDATED: Emoji triggers based on finger count
+            if (fingers >= 4) {
+                word.innerHTML = "🇬🇧 ENGLISH 🖐️";
+            } else if (fingers === 0) {
+                word.innerHTML = "🧠 LANGUAGE ✊";
+            } else {
+                word.innerHTML = "🏅 OLYMPICS ✌️";
+            }
+        }
+    } else {
+        word.innerHTML = "👋 SHOW A HAND";
+    }
+
+    canvasCtx.restore();
+}
+
+const hands = new Hands({
+    locateFile: (file) => {
+        return `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/${file}`;
+    }
+});
+
+hands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+});
+
+hands.onResults(onResults);
+
+const camera = new Camera(videoElement, {
+    onFrame: async () => {
+        await hands.send({ image: videoElement });
+    },
+    width: 640,
+    height: 480
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
